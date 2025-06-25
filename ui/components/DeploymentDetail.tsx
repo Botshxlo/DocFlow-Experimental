@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import { 
@@ -10,20 +10,16 @@ import {
   ExternalLink,
   Loader2,
   AlertCircle,
-  GitCommit,
   Timer,
   User,
   Calendar,
-  Play,
   Square,
   Download,
   Copy,
   RefreshCw,
   Terminal,
-  Zap,
-  ChevronDown,
-  ChevronRight
 } from "lucide-react";
+
 
 // Simple date formatting
 const formatTimeAgo = (date: Date) => {
