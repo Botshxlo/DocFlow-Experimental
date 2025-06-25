@@ -1,36 +1,172 @@
-import React, { useState } from 'react';
-import { useSession } from '@/lib/auth-client';
+import React, { useState, useEffect } from 'react';
+import { signIn, useSession } from '@/lib/auth-client';
 import { useRouter } from 'next/navigation';
 import { 
   CheckCircle2, 
-  GitBranch, 
   Loader2, 
   ArrowRight,
   Github,
-  Settings,
+  Building2,
+  FileText,
   Rocket,
   Zap,
-  Building2
+  GitBranch,
+  Copy,
+  ExternalLink,
+  ChevronDown
 } from 'lucide-react';
+import { toast } from "sonner"
 
-export default function OnboardingPage() {
+export default function OnboardingFlow() {
   const { data: session, isPending } = useSession();
   const router = useRouter();
+  
+  // All state hooks at the top
   const [currentStep, setCurrentStep] = useState(1);
   const [companyName, setCompanyName] = useState('');
-  const [selectedRepo, setSelectedRepo] = useState('');
+  const [githubConnected, setGithubConnected] = useState(false);
+  const [githubUser, setGithubUser] = useState(null);
+  const [repoName, setRepoName] = useState('');
+  const [isCreatingRepo, setIsCreatingRepo] = useState(false);
+  const [createdRepo, setCreatedRepo] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [checkingGitHub, setCheckingGitHub] = useState(true);
 
-  // Mock repositories (we'll replace with real GitHub API later)
-  const mockRepos = [
-    { name: 'my-docs', fullName: 'user/my-docs', description: 'Documentation website' },
-    { name: 'product-docs', fullName: 'user/product-docs', description: 'Product documentation' },
-    { name: 'api-docs', fullName: 'user/api-docs', description: 'API reference documentation' },
-  ];
+  // Fixed template - always use shuding/nextra-docs-template
+  const TEMPLATE_REPO = 'shuding/nextra-docs-template';
 
-  if (isPending) {
+  // Check GitHub connection status
+  useEffect(() => {
+    const checkGitHubConnection = async () => {
+      try {
+        const response = await fetch('/api/debug/session');
+        const data = await response.json();
+        
+        if (data.githubTokenAvailable && data.accounts.length > 0) {
+          const githubAccount = data.accounts.find(acc => acc.providerId === 'github');
+          if (githubAccount) {
+            setGithubConnected(true);
+            setGithubUser({
+              login: data.user.name || 'user',
+              name: data.user.name,
+              avatar_url: data.user.image
+            });
+            // If GitHub is connected and we have company name, advance to step 3
+            if (companyName && currentStep <= 2) {
+              setCurrentStep(3);
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Error checking GitHub connection:', error);
+        toast.error(`'Error checking GitHub connection:', ${error}`)
+      } finally {
+        setCheckingGitHub(false);
+      }
+    };
+
+    if (session?.user) {
+      checkGitHubConnection();
+    }
+  }, [session, companyName, currentStep]);
+
+  // Auto-generate repo name from company name
+  useEffect(() => {
+    if (companyName && !repoName) {
+      const slugified = companyName.toLowerCase()
+        .replace(/[^a-z0-9]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+      setRepoName(`${slugified}-docs`);
+    }
+  }, [companyName, repoName]);
+
+  // Navigation handler
+  useEffect(() => {
+    if (!isPending && !session?.user) {
+      router.push('/auth/signin');
+    }
+  }, [session, isPending, router]);
+
+  const handleCompanyNext = () => {
+    if (companyName.trim()) {
+      if (githubConnected) {
+        setCurrentStep(3);
+      } else {
+        setCurrentStep(2);
+      }
+    }
+  };
+
+  const handleGithubConnect = async () => {
+    setIsLoading(true);
+    try {
+      await signIn.social({
+        provider: 'github',
+        callbackURL: '/onboarding'
+      });
+    } catch (error) {
+      console.error('GitHub connection error:', error);
+      toast.error(`'GitHub connection error:', ${error}`)
+      setIsLoading(false);
+    }
+  };
+
+  const handleCreateRepo = async () => {
+    setIsCreatingRepo(true);
+    try {
+      const response = await fetch('/api/github/fork-repo', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          templateRepo: TEMPLATE_REPO,
+          newRepoName: repoName,
+          description: `Documentation site for ${companyName}`,
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        toast.error(`Failed to create repository:, ${error.error}`)
+        throw new Error(error.error || 'Failed to create repository');
+      }
+
+      const result = await response.json();
+      
+      setCreatedRepo({
+        name: result.repository.name,
+        fullName: result.repository.fullName,
+        url: result.repository.url,
+        cloneUrl: result.repository.cloneUrl,
+        defaultBranch: result.repository.defaultBranch,
+      });
+      
+      setGithubUser({
+        login: result.user.login,
+        name: result.user.name,
+        avatar_url: result.user.avatarUrl,
+      });
+
+      toast.success(`Documentation repository created successfully!`);
+      
+      setCurrentStep(4);
+    } catch (error) {
+      console.error('Repository creation error:', error);
+      toast.error(`Repository creation error:, ${error instanceof Error ? error.message : 'Unknown error'}`)
+    }
+    setIsCreatingRepo(false);
+  };
+
+  const handleFinish = () => {
+    router.push('/dashboard');
+  };
+
+  // Show loading state
+  if (isPending || checkingGitHub) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center">
+      <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="flex items-center gap-3 text-slate-600">
           <Loader2 className="w-6 h-6 animate-spin" />
           <span className="text-lg">Loading...</span>
@@ -40,229 +176,221 @@ export default function OnboardingPage() {
   }
 
   if (!session?.user) {
-    router.push('/signin');
     return null;
   }
 
-  const handleNext = () => {
-    if (currentStep < 4) {
-      setCurrentStep(currentStep + 1);
-    }
-  };
-
-  const handleFinish = () => {
-    router.push('/dashboard');
-  };
-
-  const steps = [
-    { number: 1, title: 'Welcome', icon: CheckCircle2, completed: true },
-    { number: 2, title: 'Company Setup', icon: Building2, completed: currentStep > 2 },
-    { number: 3, title: 'Connect Repository', icon: Github, completed: currentStep > 3 },
-    { number: 4, title: 'Ready to Deploy', icon: Rocket, completed: currentStep > 4 },
-  ];
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
-      {/* Header */}
-      <div className="bg-white/80 backdrop-blur-sm border-b border-slate-200/60">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg flex items-center justify-center">
-              <Zap className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-slate-900">Get Started with DocsDeploy</h1>
-              <p className="text-slate-600 text-sm">Let's set up your first documentation deployment</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Progress Steps */}
+    <div className="min-h-screen bg-white">
+      <div className="max-w-md mx-auto px-6 py-12">
+        {/* Header */}
         <div className="mb-8">
-          <div className="flex items-center justify-between">
-            {steps.map((step, index) => (
-              <div key={step.number} className="flex items-center">
-                <div className={`flex items-center justify-center w-10 h-10 rounded-full border-2 ${
-                  step.completed || currentStep === step.number
-                    ? 'bg-blue-600 border-blue-600 text-white'
-                    : 'bg-white border-slate-300 text-slate-400'
-                }`}>
-                  {step.completed ? (
-                    <CheckCircle2 className="w-5 h-5" />
-                  ) : (
-                    <step.icon className="w-5 h-5" />
-                  )}
-                </div>
-                {index < steps.length - 1 && (
-                  <div className={`w-24 h-0.5 ml-2 ${
-                    step.completed ? 'bg-blue-600' : 'bg-slate-300'
-                  }`} />
-                )}
-              </div>
-            ))}
+          <div className="w-10 h-10 bg-emerald-500 rounded-lg flex items-center justify-center mb-6">
+            <div className="w-6 h-6 bg-white rounded-sm"></div>
           </div>
-          <div className="flex justify-between mt-2">
-            {steps.map((step) => (
-              <div key={step.number} className="text-center">
-                <p className={`text-sm font-medium ${
-                  step.completed || currentStep === step.number
-                    ? 'text-slate-900'
-                    : 'text-slate-500'
-                }`}>
-                  {step.title}
-                </p>
-              </div>
-            ))}
-          </div>
+          <h1 className="text-2xl font-bold text-slate-900 mb-2">Hello, {session.user.name?.split(' ')[0] || 'there'}</h1>
+          <p className="text-slate-600">Let's set up your first documentation deployment</p>
         </div>
 
-        {/* Step Content */}
-        <div className="bg-white/70 backdrop-blur-sm rounded-xl border border-white/20 shadow-lg p-8">
-          
-          {/* Step 1: Welcome */}
-          {currentStep === 1 && (
-            <div className="text-center">
-              <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <CheckCircle2 className="w-10 h-10 text-emerald-600" />
+        {/* Step 1: Company Setup */}
+        {currentStep === 1 && (
+          <div className="space-y-6">
+            <div>
+              <label htmlFor="company" className="block text-sm font-medium text-slate-700 mb-2">
+                Company Name
+              </label>
+              <input
+                id="company"
+                type="text"
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                placeholder="e.g. Acme Corp"
+                className="w-full px-3 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+              />
+            </div>
+
+            <button
+              onClick={handleCompanyNext}
+              disabled={!companyName.trim()}
+              className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-3 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Continue
+            </button>
+          </div>
+        )}
+
+        {/* Step 2: GitHub Sign In */}
+        {currentStep === 2 && (
+          <div className="space-y-6">
+            <div className="border border-slate-200 rounded-lg p-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-semibold text-slate-900 mb-1">1. Sign in with GitHub</h3>
+                  <p className="text-sm text-slate-600">To get started, log in with your GitHub account</p>
+                </div>
               </div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-4">
-                Welcome, {session.user.name || session.user.email}!
-              </h2>
-              <p className="text-slate-600 mb-8">
-                You've successfully signed in with GitHub. Let's set up your documentation deployment in just a few steps.
-              </p>
+              
               <button
-                onClick={handleNext}
-                className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-medium py-3 px-6 rounded-lg transition-all duration-200 flex items-center gap-2 mx-auto"
+                onClick={handleGithubConnect}
+                disabled={isLoading}
+                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-3 px-4 rounded-lg transition-colors mt-4 flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                Get Started
-                <ArrowRight className="w-4 h-4" />
+                {isLoading ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : (
+                  <>
+                    <Github className="w-5 h-5" />
+                    Login with GitHub
+                  </>
+                )}
+              </button>
+
+              <button className="w-full text-slate-600 text-sm mt-3 flex items-center justify-center gap-1 hover:text-slate-800">
+                Don't want to authorize GitHub OAuth?
+                <ChevronDown className="w-4 h-4" />
               </button>
             </div>
-          )}
 
-          {/* Step 2: Company Setup */}
-          {currentStep === 2 && (
-            <div>
-              <div className="text-center mb-8">
-                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Building2 className="w-8 h-8 text-blue-600" />
-                </div>
-                <h2 className="text-2xl font-bold text-slate-900 mb-2">Company Setup</h2>
-                <p className="text-slate-600">Tell us about your organization</p>
-              </div>
+            <div className="border border-slate-200 rounded-lg p-6 bg-slate-50">
+              <h3 className="font-medium text-slate-500 mb-1">2. Create documentation repo</h3>
+              <p className="text-sm text-slate-500">Your documentation content will be managed through this repo</p>
+            </div>
 
-              <div className="max-w-md mx-auto space-y-6">
+            <div className="border border-slate-200 rounded-lg p-6 bg-slate-50">
+              <h3 className="font-medium text-slate-500 mb-1">3. Make an update</h3>
+              <p className="text-sm text-slate-500">Clone the repo by running the following in your terminal</p>
+            </div>
+          </div>
+        )}
+
+        {/* Step 3: Create Repo */}
+        {currentStep === 3 && (
+          <div className="space-y-6">
+            <div className="border border-slate-200 rounded-lg p-6">
+              <div className="flex items-center justify-between mb-4">
                 <div>
-                  <label htmlFor="company" className="block text-sm font-medium text-slate-700 mb-2">
-                    Company Name
-                  </label>
+                  <h3 className="font-semibold text-slate-900 mb-1">1. Sign in with GitHub</h3>
+                  <p className="text-sm text-slate-600">To get started, log in with your GitHub account</p>
+                </div>
+                <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+              </div>
+            </div>
+
+            <div className="border-2 border-slate-900 rounded-lg p-6">
+              <h3 className="font-semibold text-slate-900 mb-1">2. Create documentation repo</h3>
+              <p className="text-sm text-slate-600 mb-4">Your documentation content will be managed through this repo</p>
+              
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-slate-700 mb-2">
+                  Repository Name
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500">{githubUser?.login || 'username'}/</span>
                   <input
-                    id="company"
                     type="text"
-                    value={companyName}
-                    onChange={(e) => setCompanyName(e.target.value)}
-                    placeholder="Enter your company name"
-                    className="w-full px-3 py-3 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    value={repoName}
+                    onChange={(e) => setRepoName(e.target.value)}
+                    className="flex-1 px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
                   />
                 </div>
-
-                <button
-                  onClick={handleNext}
-                  disabled={!companyName.trim()}
-                  className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-medium py-3 px-4 rounded-lg transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  Continue
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Step 3: Repository Selection */}
-          {currentStep === 3 && (
-            <div>
-              <div className="text-center mb-8">
-                <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Github className="w-8 h-8 text-purple-600" />
-                </div>
-                <h2 className="text-2xl font-bold text-slate-900 mb-2">Connect Repository</h2>
-                <p className="text-slate-600">Select a repository to deploy your documentation</p>
               </div>
 
-              <div className="max-w-2xl mx-auto space-y-4">
-                {mockRepos.map((repo) => (
-                  <div
-                    key={repo.name}
-                    onClick={() => setSelectedRepo(repo.fullName)}
-                    className={`p-4 border-2 rounded-lg cursor-pointer transition-all duration-200 ${
-                      selectedRepo === repo.fullName
-                        ? 'border-blue-500 bg-blue-50'
-                        : 'border-slate-200 hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <GitBranch className="w-5 h-5 text-slate-500" />
-                      <div className="flex-1">
-                        <h3 className="font-medium text-slate-900">{repo.fullName}</h3>
-                        <p className="text-sm text-slate-600">{repo.description}</p>
-                      </div>
-                      {selectedRepo === repo.fullName && (
-                        <CheckCircle2 className="w-5 h-5 text-blue-600" />
-                      )}
-                    </div>
-                  </div>
-                ))}
-
-                <button
-                  onClick={handleNext}
-                  disabled={!selectedRepo}
-                  className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-medium py-3 px-4 rounded-lg transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 mt-6"
-                >
-                  Continue
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Step 4: Ready to Deploy */}
-          {currentStep === 4 && (
-            <div className="text-center">
-              <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Rocket className="w-10 h-10 text-emerald-600" />
-              </div>
-              <h2 className="text-2xl font-bold text-slate-900 mb-4">You're all set!</h2>
-              <div className="bg-slate-50 rounded-lg p-6 mb-8 max-w-md mx-auto">
-                <div className="space-y-3 text-left">
-                  <div className="flex items-center gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                    <span className="text-slate-700">Company: {companyName}</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                    <span className="text-slate-700">Repository: {selectedRepo}</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                    <span className="text-slate-700">Auto-deployments enabled</span>
-                  </div>
-                </div>
-              </div>
-              <p className="text-slate-600 mb-8">
-                Your documentation site is ready to deploy! Go to your dashboard to manage deployments and monitor your site.
-              </p>
               <button
-                onClick={handleFinish}
-                className="bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white font-medium py-3 px-6 rounded-lg transition-all duration-200 flex items-center gap-2 mx-auto"
+                onClick={handleCreateRepo}
+                disabled={isCreatingRepo || !repoName.trim()}
+                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-3 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Rocket className="w-5 h-5" />
-                Go to Dashboard
+                {isCreatingRepo ? (
+                  <div className="flex items-center justify-center gap-2">
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    Creating repository...
+                  </div>
+                ) : (
+                  'Next'
+                )}
               </button>
             </div>
-          )}
+
+            <div className="border border-slate-200 rounded-lg p-6 bg-slate-50">
+              <h3 className="font-medium text-slate-500 mb-1">3. Make an update</h3>
+              <p className="text-sm text-slate-500">Clone the repo by running the following in your terminal</p>
+            </div>
+          </div>
+        )}
+
+        {/* Step 4: Final Instructions */}
+        {currentStep === 4 && createdRepo && (
+          <div className="space-y-6">
+            <div className="border border-slate-200 rounded-lg p-6">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="font-semibold text-slate-900 mb-1">1. Sign in with GitHub</h3>
+                  <p className="text-sm text-slate-600">To get started, log in with your GitHub account</p>
+                </div>
+                <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+              </div>
+            </div>
+
+            <div className="border border-slate-200 rounded-lg p-6">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="font-semibold text-slate-900 mb-1">2. Create documentation repo</h3>
+                  <p className="text-sm text-slate-600">Your documentation content will be managed through this repo</p>
+                </div>
+                <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+              </div>
+            </div>
+
+            <div className="border-2 border-slate-900 rounded-lg p-6">
+              <h3 className="font-semibold text-slate-900 mb-1">3. Make an update</h3>
+              <p className="text-sm text-slate-600 mb-4">Clone the repo by running the following in your terminal</p>
+              
+              <div className="space-y-4">
+                <div>
+                  <h4 className="font-medium text-slate-900 mb-2">Clone repo</h4>
+                  <div className="bg-slate-100 rounded p-3 flex items-center justify-between">
+                    <code className="text-sm font-mono text-slate-800">
+                      git clone {createdRepo.cloneUrl}
+                    </code>
+                    <button 
+                      onClick={() => navigator.clipboard.writeText(`git clone ${createdRepo.cloneUrl}`)}
+                      className="p-1 hover:bg-slate-200 rounded"
+                    >
+                      <Copy className="w-4 h-4 text-slate-600" />
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="font-medium text-slate-900 mb-2">Make an update and push your changes</h4>
+                  <div className="bg-slate-100 rounded p-3 flex items-center justify-between">
+                    <code className="text-sm font-mono text-slate-800">
+                      git add . && git commit -m "Hello World" && git push
+                    </code>
+                    <button 
+                      onClick={() => navigator.clipboard.writeText('git add . && git commit -m "Hello World" && git push')}
+                      className="p-1 hover:bg-slate-200 rounded"
+                    >
+                      <Copy className="w-4 h-4 text-slate-600" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onClick={handleFinish}
+                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-3 px-4 rounded-lg transition-colors mt-6"
+              >
+                Go to dashboard
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Footer */}
+        <div className="mt-8 text-center">
+          <p className="text-sm text-slate-500">
+            Need help? <a href="#" className="text-emerald-600 hover:text-emerald-700">Contact support</a>
+          </p>
         </div>
       </div>
     </div>
