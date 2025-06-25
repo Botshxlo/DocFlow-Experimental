@@ -1,27 +1,17 @@
 // lib/auth.ts
 import { betterAuth } from "better-auth";
-import { Kysely, PostgresDialect } from "kysely";
-import { Pool } from "pg";
-import { DB } from "@/lib/generated-db";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { organization } from "better-auth/plugins/organization";
+import { db } from "./db";
+import { schema } from "./schema";
+import { eq } from "drizzle-orm";
 
-// Create the pool for Better Auth
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
-
-// Create separate Kysely instance for our own queries
-export const db = new Kysely<DB>({
-  dialect: new PostgresDialect({
-    pool: new Pool({
-      connectionString: process.env.DATABASE_URL,
-    }),
-  }),
-});
-
-// Better Auth uses the pool directly
 export const auth = betterAuth({
-  database: pool, // Use pool, not Kysely instance
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema: schema,
+    usePlural: false,
+  }),
 
   emailAndPassword: {
     enabled: true,
@@ -51,6 +41,7 @@ export const auth = betterAuth({
       // For now just log - we'll implement real email later
     },
   },
+
   plugins: [
     organization({
       allowUserToCreateOrganization: true,
@@ -62,6 +53,7 @@ export const auth = betterAuth({
   ],
 });
 
+// Helper function to get GitHub access token using Drizzle
 export async function getGitHubAccessToken(req: Request) {
   const session = await auth.api.getSession(req);
 
@@ -71,16 +63,16 @@ export async function getGitHubAccessToken(req: Request) {
 
   const userId = session.user.id;
 
-  const githubAccount = await db
-    .selectFrom("account")
-    .selectAll()
-    .where("account.userId", "=", userId)
-    .where("account.providerId", "=", "github")
-    .executeTakeFirst();
+  const githubAccount = await db.query.account.findFirst({
+    where:
+      eq(schema.account.userId, userId) &&
+      eq(schema.account.providerId, "github"),
+  });
 
-  const githubToken = githubAccount?.accessToken;
-
-  return githubToken;
+  return githubAccount?.accessToken;
 }
 
 export type Session = typeof auth.$Infer.Session;
+
+// Export db for use in other files
+export { db };

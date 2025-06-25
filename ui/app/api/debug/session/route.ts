@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth, db, getGitHubAccessToken } from '@/lib/auth';
+import { account } from '@/lib/schema';
+import { eq } from 'drizzle-orm';
 
 export async function GET(request: NextRequest) {
   try {
@@ -9,11 +11,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'No session found' }, { status: 401 });
     }
 
-    // Get all accounts for this user from the database
-    const accounts = await db.selectFrom("account")
-      .selectAll()
-      .where("account.userId", "=", session.user.id)
-      .execute();
+    // Get all accounts for this user from the database using Drizzle
+    const accounts = await db.query.account.findMany({
+      where: eq(account.userId, session.user.id),
+    });
 
     // Try to get GitHub access token
     let githubToken = null;

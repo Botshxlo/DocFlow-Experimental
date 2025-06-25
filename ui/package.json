@@ -6,7 +6,11 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
+    "db:push": "drizzle-kit push"
   },
   "dependencies": {
     "@octokit/rest": "^22.0.0",
@@ -16,6 +20,8 @@
     "clsx": "^2.1.1",
     "convex": "^1.25.0",
     "date-fns": "^4.1.0",
+    "drizzle-kit": "^0.31.2",
+    "drizzle-orm": "^0.44.2",
     "kysely": "^0.28.2",
     "kysely-codegen": "^0.18.5",
     "lucide-react": "^0.523.0",
