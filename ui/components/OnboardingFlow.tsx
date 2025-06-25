@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { signIn, useSession } from '@/lib/auth-client';
-import { useRouter } from 'next/navigation';
+import { signIn, useSession, organization } from '@/lib/auth-client';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { 
   CheckCircle2, 
   Loader2, 
@@ -8,13 +8,13 @@ import {
   Copy,
   ChevronDown
 } from 'lucide-react';
-import { toast } from "sonner"
+import { toast } from "sonner";
 import { Account } from '@/lib/generated-db';
-
 
 export default function OnboardingFlow() {
   const { data: session, isPending } = useSession();
   const router = useRouter();
+  const searchParams = useSearchParams();
   
   // All state hooks at the top
   const [currentStep, setCurrentStep] = useState(1);
@@ -23,12 +23,33 @@ export default function OnboardingFlow() {
   const [githubUser, setGithubUser] = useState(null);
   const [repoName, setRepoName] = useState('');
   const [isCreatingRepo, setIsCreatingRepo] = useState(false);
+  const [isCreatingOrg, setIsCreatingOrg] = useState(false);
   const [createdRepo, setCreatedRepo] = useState(null);
+  const [createdOrg, setCreatedOrg] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [checkingGitHub, setCheckingGitHub] = useState(true);
 
   // Fixed template - always use shuding/nextra-docs-template
   const TEMPLATE_REPO = 'shuding/nextra-docs-template';
+
+  // Check for step parameter from URL
+  useEffect(() => {
+    const stepParam = searchParams.get('step');
+    const connectedParam = searchParams.get('connected');
+    const companyParam = searchParams.get('company');
+    
+    if (stepParam) {
+      setCurrentStep(parseInt(stepParam));
+    }
+    
+    if (connectedParam === 'true') {
+      setGithubConnected(true);
+    }
+
+    if (companyParam) {
+      setCompanyName(decodeURIComponent(companyParam));
+    }
+  }, [searchParams]);
 
   // Check GitHub connection status
   useEffect(() => {
@@ -46,15 +67,11 @@ export default function OnboardingFlow() {
               name: data.user.name,
               avatar_url: data.user.image
             });
-            // If GitHub is connected and we have company name, advance to step 3
-            if (companyName && currentStep <= 2) {
-              setCurrentStep(3);
-            }
           }
         }
       } catch (error) {
         console.error('Error checking GitHub connection:', error);
-        toast.error(`'Error checking GitHub connection:', ${error}`)
+        toast.error('Error checking GitHub connection');
       } finally {
         setCheckingGitHub(false);
       }
@@ -63,7 +80,7 @@ export default function OnboardingFlow() {
     if (session?.user) {
       checkGitHubConnection();
     }
-  }, [session, companyName, currentStep]);
+  }, [session]);
 
   // Auto-generate repo name from company name
   useEffect(() => {
@@ -83,26 +100,79 @@ export default function OnboardingFlow() {
     }
   }, [session, isPending, router]);
 
-  const handleCompanyNext = () => {
-    if (companyName.trim()) {
+  const createOrganization = async (name: string) => {
+    try {
+      const slug = name.toLowerCase()
+        .replace(/[^a-z0-9]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+
+      // Use Better Auth organization.create method
+      const result = await organization.create({
+        name: name,
+        slug: slug,
+      });
+
+      return result;
+    } catch (error) {
+      console.error('Organization creation error:', error);
+      throw error;
+    }
+  };
+
+  const handleCompanyNext = async () => {
+    if (!companyName.trim()) return;
+
+    setIsCreatingOrg(true);
+    try {
+      // Create organization using Better Auth
+      const org = await createOrganization(companyName);
+      setCreatedOrg(org);
+      
+      // Set as active organization
+      await organization.setActive({
+        organizationId: org.id,
+      });
+      
+      toast.success('Organization created successfully!');
+
+      // Determine next step based on GitHub connection
       if (githubConnected) {
         setCurrentStep(3);
       } else {
         setCurrentStep(2);
       }
+    } catch (error: any) {
+      if (error.message?.includes('slug already exists') || error.message?.includes('already taken')) {
+        toast.error('Organization name already exists. Please choose a different name.');
+      } else {
+        toast.error('Failed to create organization');
+      }
+      console.error('Organization creation error:', error);
+    } finally {
+      setIsCreatingOrg(false);
     }
   };
 
   const handleGithubConnect = async () => {
     setIsLoading(true);
     try {
+      // Preserve current state in URL
+      const currentState = {
+        step: githubConnected ? '3' : '2',
+        company: encodeURIComponent(companyName),
+        connected: 'true'
+      };
+      
+      const callbackURL = `/onboarding?${new URLSearchParams(currentState).toString()}`;
+      
       await signIn.social({
         provider: 'github',
-        callbackURL: '/onboarding'
+        callbackURL: callbackURL
       });
     } catch (error) {
       console.error('GitHub connection error:', error);
-      toast.error(`'GitHub connection error:', ${error}`)
+      toast.error('GitHub connection failed');
       setIsLoading(false);
     }
   };
@@ -119,12 +189,13 @@ export default function OnboardingFlow() {
           templateRepo: TEMPLATE_REPO,
           newRepoName: repoName,
           description: `Documentation site for ${companyName}`,
+          organizationId: createdOrg?.id,
         }),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        toast.error(`Failed to create repository:, ${error.error}`)
+        toast.error('Failed to create repository');
         throw new Error(error.error || 'Failed to create repository');
       }
 
@@ -144,18 +215,18 @@ export default function OnboardingFlow() {
         avatar_url: result.user.avatarUrl,
       });
 
-      toast.success(`Documentation repository created successfully!`);
-      
+      toast.success('Documentation repository created successfully!');
       setCurrentStep(4);
     } catch (error) {
       console.error('Repository creation error:', error);
-      toast.error(`Repository creation error:, ${error instanceof Error ? error.message : 'Unknown error'}`)
+      toast.error('Repository creation failed');
     }
     setIsCreatingRepo(false);
   };
 
   const handleFinish = () => {
-    router.push('/dashboard');
+    // Navigate to dashboard with organization context
+    router.push(`/dashboard?org=${createdOrg?.slug || 'default'}`);
   };
 
   // Show loading state
@@ -182,8 +253,12 @@ export default function OnboardingFlow() {
           <div className="w-10 h-10 bg-emerald-500 rounded-lg flex items-center justify-center mb-6">
             <div className="w-6 h-6 bg-white rounded-md"></div>
           </div>
-          <h2 className="text-xl font-semibold leading-7 text-zinc-950 dark:text-white">Hello, {session.user.name?.split(' ')[0] || 'there'}</h2>
-          <h3 className="leading-6 text-zinc-950/70 dark:text-white/70">Let's set up your first documentation deployment</h3>
+          <h2 className="text-xl font-semibold leading-7 text-zinc-950 dark:text-white">
+            Hello, {session.user.name?.split(' ')[0] || 'there'}
+          </h2>
+          <h3 className="leading-6 text-zinc-950/70 dark:text-white/70">
+            Let's set up your first documentation deployment
+          </h3>
         </div>
 
         {/* Step 1: Company Setup */}
@@ -191,7 +266,7 @@ export default function OnboardingFlow() {
           <div className="space-y-3">
             <div>
               <label htmlFor="company" className="block text-sm font-medium text-slate-700 mb-2">
-                Company Name
+                Organization Name
               </label>
               <input
                 id="company"
@@ -205,10 +280,17 @@ export default function OnboardingFlow() {
 
             <button
               onClick={handleCompanyNext}
-              disabled={!companyName.trim()}
+              disabled={!companyName.trim() || isCreatingOrg}
               className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium py-3 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Continue
+              {isCreatingOrg ? (
+                <div className="flex items-center justify-center gap-2">
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Creating organization...
+                </div>
+              ) : (
+                'Continue'
+              )}
             </button>
           </div>
         )}
@@ -275,6 +357,15 @@ export default function OnboardingFlow() {
             <div className="border border-slate-900 rounded-2xl p-4">
               <h3 className="font-semibold text-slate-900 mb-1">2. Create documentation repo</h3>
               <p className="text-sm text-slate-600 mb-4">Your documentation content will be managed through this repo</p>
+              
+              {createdOrg && (
+                <div className="mb-4 p-3 bg-emerald-50 rounded-lg">
+                  <p className="text-sm text-emerald-700">
+                    <CheckCircle2 className="w-4 h-4 inline mr-2" />
+                    Organization "{createdOrg.name}" created successfully
+                  </p>
+                </div>
+              )}
               
               <div className="mb-4">
                 <label className="block text-sm font-medium text-slate-700 mb-2">
@@ -353,7 +444,10 @@ export default function OnboardingFlow() {
                       git clone {createdRepo.cloneUrl}
                     </code>
                     <button 
-                      onClick={() => navigator.clipboard.writeText(`git clone ${createdRepo.cloneUrl}`)}
+                      onClick={() => {
+                        navigator.clipboard.writeText(`git clone ${createdRepo.cloneUrl}`);
+                        toast.success('Copied to clipboard!');
+                      }}
                       className="p-1 hover:bg-slate-200 rounded"
                     >
                       <Copy className="w-4 h-4 text-slate-600" />
@@ -368,7 +462,10 @@ export default function OnboardingFlow() {
                       git add . && git commit -m "Hello World" && git push
                     </code>
                     <button 
-                      onClick={() => navigator.clipboard.writeText('git add . && git commit -m "Hello World" && git push')}
+                      onClick={() => {
+                        navigator.clipboard.writeText('git add . && git commit -m "Hello World" && git push');
+                        toast.success('Copied to clipboard!');
+                      }}
                       className="p-0 hover:bg-slate-200 rounded"
                     >
                       <Copy className="w-4 h-4 text-slate-600" />
