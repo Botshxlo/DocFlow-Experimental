@@ -4,18 +4,13 @@ import { useRouter } from 'next/navigation';
 import { 
   CheckCircle2, 
   Loader2, 
-  ArrowRight,
   Github,
-  Building2,
-  FileText,
-  Rocket,
-  Zap,
-  GitBranch,
   Copy,
-  ExternalLink,
   ChevronDown
 } from 'lucide-react';
 import { toast } from "sonner"
+import { Account } from '@/lib/generated-db';
+
 
 export default function OnboardingFlow() {
   const { data: session, isPending } = useSession();
@@ -43,7 +38,7 @@ export default function OnboardingFlow() {
         const data = await response.json();
         
         if (data.githubTokenAvailable && data.accounts.length > 0) {
-          const githubAccount = data.accounts.find(acc => acc.providerId === 'github');
+          const githubAccount = data.accounts.find((account: Account) => account.providerId === 'github');
           if (githubAccount) {
             setGithubConnected(true);
             setGithubUser({
@@ -181,19 +176,19 @@ export default function OnboardingFlow() {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-md mx-auto px-6 py-12">
+      <div className="max-w-lg mx-auto px-6 py-12">
         {/* Header */}
         <div className="mb-8">
           <div className="w-10 h-10 bg-emerald-500 rounded-lg flex items-center justify-center mb-6">
-            <div className="w-6 h-6 bg-white rounded-sm"></div>
+            <div className="w-6 h-6 bg-white rounded-md"></div>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 mb-2">Hello, {session.user.name?.split(' ')[0] || 'there'}</h1>
-          <p className="text-slate-600">Let's set up your first documentation deployment</p>
+          <h2 className="text-xl font-semibold leading-7 text-zinc-950 dark:text-white">Hello, {session.user.name?.split(' ')[0] || 'there'}</h2>
+          <h3 className="leading-6 text-zinc-950/70 dark:text-white/70">Let's set up your first documentation deployment</h3>
         </div>
 
         {/* Step 1: Company Setup */}
         {currentStep === 1 && (
-          <div className="space-y-6">
+          <div className="space-y-3">
             <div>
               <label htmlFor="company" className="block text-sm font-medium text-slate-700 mb-2">
                 Company Name
@@ -220,8 +215,8 @@ export default function OnboardingFlow() {
 
         {/* Step 2: GitHub Sign In */}
         {currentStep === 2 && (
-          <div className="space-y-6">
-            <div className="border border-slate-200 rounded-lg p-6">
+          <div className="space-y-3 -pt-3">
+            <div className="border border-slate-200 rounded-2xl p-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-semibold text-slate-900 mb-1">1. Sign in with GitHub</h3>
@@ -250,32 +245,34 @@ export default function OnboardingFlow() {
               </button>
             </div>
 
-            <div className="border border-slate-200 rounded-lg p-6 bg-slate-50">
+            <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50">
               <h3 className="font-medium text-slate-500 mb-1">2. Create documentation repo</h3>
               <p className="text-sm text-slate-500">Your documentation content will be managed through this repo</p>
             </div>
 
-            <div className="border border-slate-200 rounded-lg p-6 bg-slate-50">
-              <h3 className="font-medium text-slate-500 mb-1">3. Make an update</h3>
-              <p className="text-sm text-slate-500">Clone the repo by running the following in your terminal</p>
+            <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50">
+              <h3 className="font-medium text-zinc-950/70 dark:text-white/70 mb-1">3. Make an update</h3>
+              <p className="text-zinc-950/70 dark:text-white/70 text-sm">Clone the repo by running the following in your terminal</p>
             </div>
           </div>
         )}
 
         {/* Step 3: Create Repo */}
         {currentStep === 3 && (
-          <div className="space-y-6">
-            <div className="border border-slate-200 rounded-lg p-6">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="font-semibold text-slate-900 mb-1">1. Sign in with GitHub</h3>
+          <div className="space-y-3">
+            <div className="border border-slate-200 rounded-2xl p-4">
+              <div className="flex justify-between">
+                <div className='flex flex-col gap-1.5 w-full'>
+                  <div className='flex justify-between relative font-semibold text-sm'>
+                    <h3 className="font-semibold text-slate-900 mb-1">1. Sign in with GitHub</h3>
+                    <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+                  </div>
                   <p className="text-sm text-slate-600">To get started, log in with your GitHub account</p>
                 </div>
-                <CheckCircle2 className="w-6 h-6 text-emerald-500" />
               </div>
             </div>
 
-            <div className="border-2 border-slate-900 rounded-lg p-6">
+            <div className="border border-slate-900 rounded-2xl p-4">
               <h3 className="font-semibold text-slate-900 mb-1">2. Create documentation repo</h3>
               <p className="text-sm text-slate-600 mb-4">Your documentation content will be managed through this repo</p>
               
@@ -310,7 +307,7 @@ export default function OnboardingFlow() {
               </button>
             </div>
 
-            <div className="border border-slate-200 rounded-lg p-6 bg-slate-50">
+            <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50">
               <h3 className="font-medium text-slate-500 mb-1">3. Make an update</h3>
               <p className="text-sm text-slate-500">Clone the repo by running the following in your terminal</p>
             </div>
@@ -319,35 +316,39 @@ export default function OnboardingFlow() {
 
         {/* Step 4: Final Instructions */}
         {currentStep === 4 && createdRepo && (
-          <div className="space-y-6">
-            <div className="border border-slate-200 rounded-lg p-6">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="font-semibold text-slate-900 mb-1">1. Sign in with GitHub</h3>
+          <div className="space-y-3">
+            <div className="border border-slate-200 rounded-2xl p-4">
+              <div className="flex justify-between">
+                <div className='flex flex-col gap-1.5 w-full'>
+                  <div className='flex justify-between relative font-semibold text-sm'>
+                    <h3 className="font-semibold text-slate-900 mb-1">1. Sign in with GitHub</h3>
+                    <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+                  </div>
                   <p className="text-sm text-slate-600">To get started, log in with your GitHub account</p>
                 </div>
-                <CheckCircle2 className="w-6 h-6 text-emerald-500" />
               </div>
             </div>
 
-            <div className="border border-slate-200 rounded-lg p-6">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="font-semibold text-slate-900 mb-1">2. Create documentation repo</h3>
+            <div className="border border-slate-200 rounded-2xl p-4">
+              <div className="flex justify-between">
+                <div className='flex flex-col gap-1.5 w-full'>
+                  <div className='flex justify-between relative font-semibold text-sm'>
+                    <h3 className="font-semibold text-slate-900 mb-1">2. Create documentation repo</h3>
+                    <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+                  </div>
                   <p className="text-sm text-slate-600">Your documentation content will be managed through this repo</p>
                 </div>
-                <CheckCircle2 className="w-6 h-6 text-emerald-500" />
               </div>
             </div>
 
-            <div className="border-2 border-slate-900 rounded-lg p-6">
+            <div className="border border-slate-900 rounded-2xl p-4">
               <h3 className="font-semibold text-slate-900 mb-1">3. Make an update</h3>
               <p className="text-sm text-slate-600 mb-4">Clone the repo by running the following in your terminal</p>
               
               <div className="space-y-4">
                 <div>
-                  <h4 className="font-medium text-slate-900 mb-2">Clone repo</h4>
-                  <div className="bg-slate-100 rounded p-3 flex items-center justify-between">
+                  <h4 className="font-medium text-sm text-slate-900 mb-2">Clone repo</h4>
+                  <div className="rounded-xl ring-1 p-3 flex items-center justify-between ring-zinc-200 dark:ring-white/10">
                     <code className="text-sm font-mono text-slate-800">
                       git clone {createdRepo.cloneUrl}
                     </code>
@@ -361,14 +362,14 @@ export default function OnboardingFlow() {
                 </div>
 
                 <div>
-                  <h4 className="font-medium text-slate-900 mb-2">Make an update and push your changes</h4>
-                  <div className="bg-slate-100 rounded p-3 flex items-center justify-between">
+                  <h4 className="font-medium text-sm text-slate-900 mb-2">Make an update and push your changes</h4>
+                  <div className="rounded-xl ring-1 p-3 flex items-center justify-between ring-zinc-200 dark:ring-white/10">
                     <code className="text-sm font-mono text-slate-800">
                       git add . && git commit -m "Hello World" && git push
                     </code>
                     <button 
                       onClick={() => navigator.clipboard.writeText('git add . && git commit -m "Hello World" && git push')}
-                      className="p-1 hover:bg-slate-200 rounded"
+                      className="p-0 hover:bg-slate-200 rounded"
                     >
                       <Copy className="w-4 h-4 text-slate-600" />
                     </button>
