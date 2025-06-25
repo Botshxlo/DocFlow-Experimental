@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader } from "@/components/Loader";
 import { useSession } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -17,5 +18,9 @@ export default function Home() {
     }
   }, [session, isPending, router]);
 
-  return;
+  return (
+    <div className="flex items-center justify-center h-screen">
+      <Loader />
+    </div>
+  );
 }

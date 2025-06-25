@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader } from "@/components/Loader";
 import MintlifyDashboard from "@/components/MintlifyDashboard";
 import { useSession } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
@@ -15,6 +16,12 @@ export default function Home() {
       router.push("/auth/signin");
     }
   }, [session, isPending, router]);
+
+  if (isPending || !session?.user) {
+    <div className="flex items-center justify-center h-screen">
+      <Loader />;
+    </div>;
+  }
 
   return <MintlifyDashboard />;
 }

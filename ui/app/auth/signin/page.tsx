@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader } from "@/components/Loader";
 import SignIn from "@/components/SignIn";
 import { useSession } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
@@ -18,5 +19,11 @@ export default function SignInPage() {
     }
   }, [session, isPending, router]);
 
-  return <>{!isPending && !session?.user ? <SignIn /> : <></>}</>;
+  if (isPending || !session?.user) {
+    <div className="flex items-center justify-center h-screen">
+      <Loader />;
+    </div>;
+  }
+
+  return <SignIn />;
 }

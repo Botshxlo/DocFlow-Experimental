@@ -21,6 +21,7 @@ export async function GET(request: NextRequest) {
       githubToken = await getGitHubAccessToken(request);
     } catch (error) {
       // Token not available
+      console.error('Error getting GitHub access token:', error);
     }
 
     return NextResponse.json({
