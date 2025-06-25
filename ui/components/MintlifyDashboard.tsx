@@ -22,7 +22,6 @@ import {
   ExternalLink,
   Loader2,
   Activity,
-  TrendingUp,
   AlertCircle,
   Plus,
   BarChart3,
@@ -30,7 +29,6 @@ import {
   Timer,
   Zap
 } from "lucide-react";
-import { useState } from "react";
 import DeploymentDetail from "@/components/DeploymentDetail";
 
 export default function MintlifyDashboard() {
