@@ -30,6 +30,7 @@ import {
   Zap
 } from "lucide-react";
 import DeploymentDetail from "@/components/DeploymentDetail";
+import { useState } from "react";
 
 export default function MintlifyDashboard() {
   const deployments = useQuery(api.deployments.getRecent, { limit: 10 });
