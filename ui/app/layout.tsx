@@ -29,7 +29,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={inter.className}>
+      <body className={geistSans.className}>
         <ConvexClientProvider>{children}</ConvexClientProvider>
         <Toaster richColors />
       </body>
