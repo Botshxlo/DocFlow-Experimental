@@ -1,6 +1,6 @@
 "use client";
 import { useQuery, useMutation } from "convex/react";
-import { api } from "../convex/_generated/api";
+import { api } from "../../convex/_generated/api";
 // Simple date formatting function
 const formatTimeAgo = (date: Date) => {
   const now = new Date();
@@ -30,9 +30,9 @@ import {
   Zap,
   LogOutIcon,
 } from "lucide-react";
-import DeploymentDetail from "@/components/DeploymentDetail";
+import DeploymentDetail from "@/components/custom/DeploymentDetail";
 import { useState } from "react";
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
 export default function MintlifyDashboard() {
