@@ -18,6 +18,15 @@ export const auth = betterAuth({
     requireEmailVerification: false, // Set to false for easier testing
   },
 
+  account: {
+    accountLinking: {
+      enabled: true,
+      trustedProviders: ["github", "google"], // Auto-link GitHub if email matches
+      updateUserInfoOnLink: true, // Update user info when linking
+      allowDifferentEmails: true, // 🔑 This is the key setting!
+    },
+  },
+
   socialProviders: {
     google: {
       clientId: process.env.NEXT_GOOGLE_CLIENT_ID!,
