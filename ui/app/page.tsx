@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader } from "@/components/custom/Loader";
+import { Loader } from "@/components/custom/loader";
 import { useSession } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
