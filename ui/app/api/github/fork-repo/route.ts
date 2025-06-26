@@ -42,6 +42,7 @@ export async function POST(request: NextRequest) {
         cloneUrl: forkedRepo.clone_url,
         defaultBranch: forkedRepo.default_branch,
         description: forkedRepo.description,
+        id: forkedRepo.id,
       },
       user: {
         login: user.login,
