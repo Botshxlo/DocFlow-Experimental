@@ -31,6 +31,7 @@ export const session = pgTable("session", {
   userAgent: text("userAgent"),
   createdAt: timestamp("createdAt").notNull().defaultNow(),
   updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+  activeOrganizationId: text("activeOrganizationId").references(() => organization.id)
 });
 
 export const account = pgTable("account", {
