@@ -1,7 +1,7 @@
 "use client";
 
-import { Loader } from "@/components/Loader";
-import MintlifyDashboard from "@/components/MintlifyDashboard";
+import { Loader } from "@/components/custom/Loader";
+import MintlifyDashboard from "@/components/custom/MintlifyDashboard";
 import { useSession } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";

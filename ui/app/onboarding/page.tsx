@@ -1,6 +1,6 @@
 "use client";
 
-import OnboardingFlow from "@/components/OnboardingFlow";
+import OnboardingFlow from "@/components/custom/OnboardingFlow";
 import { useSession } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
