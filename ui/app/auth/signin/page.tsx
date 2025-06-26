@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader } from "@/components/custom/loader";
-import SignIn from "@/components/custom/sign-in";
+import { LoginForm } from "@/components/login-form";
 import { useSession } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -25,5 +25,11 @@ export default function SignInPage() {
     </div>;
   }
 
-  return <SignIn />;
+  return (
+    <div className="bg-background flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
+      <div className="w-full max-w-sm">
+        <LoginForm />
+      </div>
+    </div>
+  );
 }
