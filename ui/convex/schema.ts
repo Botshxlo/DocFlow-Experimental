@@ -1,3 +1,4 @@
+// convex/schema.ts
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
@@ -13,6 +14,8 @@ export default defineSchema({
 
   deployments: defineTable({
     userId: v.id("users"),
+    repositoryId: v.optional(v.string()), // NEW: Link to PostgreSQL repository ID
+    repositoryFullName: v.optional(v.string()), // NEW: For easy filtering/display
     type: v.union(v.literal("production"), v.literal("preview")),
     status: v.union(
       v.literal("pending"),
@@ -42,19 +45,19 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_user_created", ["userId", "createdAt"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_repository", ["repositoryId"]), // NEW: Index for repository filtering
 
   repositories: defineTable({
-    userId: v.id("users"),
+    postgresId: v.string(), // Reference to PostgreSQL repository.id
+    organizationId: v.string(), // Reference to PostgreSQL organization.id
     fullName: v.string(), // "owner/repo"
+    name: v.string(),
     defaultBranch: v.string(),
     isActive: v.boolean(),
     productionDomain: v.optional(v.string()),
-    previewDomainTemplate: v.optional(v.string()),
-    coolifyProductionAppId: v.optional(v.string()),
-    coolifyPreviewAppId: v.optional(v.string()),
     createdAt: v.number(),
   })
-    .index("by_user", ["userId"])
-    .index("by_full_name", ["fullName"]),
+    .index("by_postgres_id", ["postgresId"])
+    .index("by_organization", ["organizationId"]),
 });
