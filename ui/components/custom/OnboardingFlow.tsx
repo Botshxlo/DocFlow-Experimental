@@ -1,9 +1,16 @@
 import React, { useState, useEffect } from "react";
-import { signIn, useSession, organization, authClient } from "@/lib/auth-client";
+import {
+  signIn,
+  useSession,
+  organization,
+  authClient,
+} from "@/lib/auth-client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2, Github, Copy, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Account } from "@/lib/generated-db";
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
 
 export default function OnboardingFlow() {
   const { data: session, isPending } = useSession();
@@ -228,75 +235,92 @@ export default function OnboardingFlow() {
     }
   };
 
-  const handleCreateRepo = async () => {
-    if (!createdOrg) {
-      toast.error("Please create an organization first");
-      return;
-    }
+  const syncRepositoryToConvex = useMutation(api.repositories.syncRepository);
 
+  // Update your handleCreateRepo function
+  const handleCreateRepo = async () => {
     setIsCreatingRepo(true);
+
     try {
-      const forkBody = JSON.stringify({
+      console.log("Creating repository...", {
         templateRepo: TEMPLATE_REPO,
-        newRepoName: repoName,
-        description: `Documentation site for ${companyName}`,
+        repoName,
+        companyName,
         organizationId: createdOrg?.id,
       });
-
-      console.log("Forking repository with body:", forkBody);
 
       // Step 1: Create GitHub repository
       const response = await fetch("/api/github/fork-repo", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: forkBody,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          templateRepo: TEMPLATE_REPO,
+          newRepoName: repoName,
+          description: `Documentation site for ${companyName}`,
+          organizationId: createdOrg?.id,
+        }),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        toast.error("Failed to create repository");
-        throw new Error(error.error || "Failed to create repository");
+        console.error("GitHub repository creation failed:", error);
+        throw new Error(error.error || "Failed to create GitHub repository");
       }
 
       const result = await response.json();
+      console.log("GitHub repository created:", result.repository);
 
-      const saveBody = JSON.stringify({
-        organizationId: createdOrg.id,
-        githubRepoId: result.repository.id,
-        name: result.repository.name,
-        fullName: result.repository.fullName,
-        cloneUrl: result.repository.cloneUrl,
-        defaultBranch: result.repository.defaultBranch || "main",
-        productionDomain: `https://${result.repository.name.replace(
-          /[^a-z0-9]/g,
-          "-"
-        )}.docs-deploy.app`,
-      });
-
-      console.log("Saving repository with body:", saveBody);
-
-      // Step 2: Save repository to PostgreSQL database
+      // Step 2: Save to PostgreSQL database
+      console.log("Saving repository to database...");
       const saveResponse = await fetch("/api/repositories", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: saveBody,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          organizationId: createdOrg?.id,
+          githubRepoId: result.repository.id,
+          name: result.repository.name,
+          fullName: result.repository.fullName,
+          cloneUrl: result.repository.cloneUrl,
+          defaultBranch: result.repository.defaultBranch || "main",
+          productionDomain: `https://${result.repository.name.replace(
+            /[^a-z0-9]/g,
+            "-"
+          )}.docs-deploy.app`,
+        }),
       });
 
       if (!saveResponse.ok) {
         const saveError = await saveResponse.json();
-        console.error("Failed to save repository:", saveError);
-        toast.error("Repository created but failed to save to database");
-      } else {
-        const savedRepo = await saveResponse.json();
-        console.log("Repository saved successfully:", savedRepo);
-        toast.success("Repository created and saved successfully!");
+        console.error("Database save failed:", saveError);
+        throw new Error("Failed to save repository to database");
       }
 
-      // Step 3: Update UI state
+      const savedRepo = await saveResponse.json();
+      console.log("Repository saved to database:", savedRepo);
+
+      // Step 3: Sync to Convex for real-time dashboard
+      console.log("Syncing repository to Convex...");
+      try {
+        await syncRepositoryToConvex({
+          postgresId: savedRepo.repository.id,
+          organizationId: createdOrg?.id,
+          fullName: result.repository.fullName,
+          name: result.repository.name,
+          defaultBranch: result.repository.defaultBranch || "main",
+          isActive: true,
+          createdAt: Date.now(),
+          productionDomain: `https://${result.repository.name.replace(
+            /[^a-z0-9]/g,
+            "-"
+          )}.docs-deploy.app`,
+        });
+        console.log("Repository synced to Convex successfully");
+      } catch (convexError) {
+        console.error("Convex sync failed:", convexError);
+        // Don't throw - PostgreSQL save was successful
+      }
+
+      // Step 4: Update UI state
       setCreatedRepo({
         name: result.repository.name,
         fullName: result.repository.fullName,
@@ -311,10 +335,16 @@ export default function OnboardingFlow() {
         avatar_url: result.user.avatarUrl,
       });
 
+      toast.success("Documentation repository created successfully!");
       setCurrentStep(4);
     } catch (error) {
       console.error("Repository creation error:", error);
-      toast.error("Repository creation failed");
+
+      if (error instanceof Error) {
+        toast.error(error.message);
+      } else {
+        toast.error("Failed to create repository. Please try again.");
+      }
     } finally {
       setIsCreatingRepo(false);
     }
@@ -453,6 +483,15 @@ export default function OnboardingFlow() {
         {/* Step 3: Create Repo */}
         {currentStep === 3 && (
           <div className="space-y-3">
+            {/* {createdOrg && (
+              <div className="mb-4 p-3 bg-emerald-50 rounded-lg">
+                <p className="text-sm text-emerald-700">
+                  <CheckCircle2 className="w-4 h-4 inline mr-2" />
+                  Organization "{createdOrg.name}" created successfully
+                </p>
+              </div>
+            )} */}
+
             <div className="border border-slate-200 rounded-2xl p-4">
               <div className="flex justify-between">
                 <div className="flex flex-col gap-1.5 w-full">
@@ -476,15 +515,6 @@ export default function OnboardingFlow() {
               <p className="text-sm text-slate-600 mb-4">
                 Your documentation content will be managed through this repo
               </p>
-
-              {createdOrg && (
-                <div className="mb-4 p-3 bg-emerald-50 rounded-lg">
-                  <p className="text-sm text-emerald-700">
-                    <CheckCircle2 className="w-4 h-4 inline mr-2" />
-                    Organization "{createdOrg.name}" created successfully
-                  </p>
-                </div>
-              )}
 
               <div className="mb-4">
                 <label className="block text-sm font-medium text-slate-700 mb-2">
