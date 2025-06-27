@@ -1,0 +1,1 @@
+ALTER TABLE "repository" DROP CONSTRAINT "repository_githubRepoId_unique";

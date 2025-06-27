@@ -1,0 +1,1 @@
+ALTER TABLE "repository" ADD CONSTRAINT "repository_githubRepoId_unique" UNIQUE("githubRepoId");
