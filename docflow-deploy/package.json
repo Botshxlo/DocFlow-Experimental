@@ -12,19 +12,28 @@
     "probot-app"
   ],
   "scripts": {
-    "build": "tsc",
-    "start": "probot run ./lib/index.js",
-    "test": "vitest"
+    "build": "tsc && cp -r convex lib/",
+    "build:watch": "concurrently \"tsc --watch\" \"nodemon --watch convex --exec 'cp -r convex/ lib/'\"",
+    "copy:convex:watch": "nodemon --watch convex --exec 'cp -r convex/ lib/'",
+    "start": "npm run build && probot run ./lib/src/index.js",
+    "dev": "concurrently \"npm run build:watch\" \"npm run copy:convex:watch\" \"nodemon --watch lib --exec 'probot run ./lib/src/index.js'\"",
+    "test": "vitest",
+    "clean": "rm -rf lib"
   },
   "dependencies": {
+    "convex": "^1.25.0",
+    "dotenv": "^16.6.0",
     "probot": "^13.4.5"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
+    "concurrently": "^9.2.0",
+    "cpx": "^1.5.0",
     "nock": "^14.0.5",
+    "nodemon": "^3.1.10",
     "smee-client": "^2.0.0",
-    "vitest": "^2.0.0",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "^2.0.0"
   },
   "overrides": {
     "@types/pg": "8.15.1"
