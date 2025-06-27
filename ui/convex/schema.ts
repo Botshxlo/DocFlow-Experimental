@@ -19,7 +19,7 @@ export default defineSchema({
     type: v.union(v.literal("production"), v.literal("preview")),
     status: v.union(
       v.literal("pending"),
-      v.literal("building"), 
+      v.literal("building"),
       v.literal("success"),
       v.literal("failed"),
       v.literal("cancelled")
@@ -34,12 +34,19 @@ export default defineSchema({
     githubCheckId: v.optional(v.number()),
     githubDeploymentId: v.optional(v.number()),
     duration: v.optional(v.number()), // seconds
-    logs: v.array(v.object({
-      timestamp: v.number(),
-      message: v.string(),
-      level: v.union(v.literal("info"), v.literal("error"), v.literal("success"), v.literal("warning")),
-      step: v.optional(v.string()),
-    })),
+    logs: v.array(
+      v.object({
+        timestamp: v.number(),
+        message: v.string(),
+        level: v.union(
+          v.literal("info"),
+          v.literal("error"),
+          v.literal("success"),
+          v.literal("warning")
+        ),
+        step: v.optional(v.string()),
+      })
+    ),
     createdAt: v.number(),
     completedAt: v.optional(v.number()),
   })
@@ -59,5 +66,47 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_postgres_id", ["postgresId"])
+    .index("by_organization", ["organizationId"]),
+
+  installations: defineTable({
+    installationId: v.number(),
+    appId: v.number(),
+    appSlug: v.optional(v.string()),
+
+    githubAccountId: v.number(),
+    githubAccountLogin: v.string(),
+    githubAccountType: v.string(), // "User" or "Organization"
+
+    repositorySelection: v.string(), // "all" | "selected"
+    accessTokensUrl: v.string(),
+    repositoriesUrl: v.string(),
+    htmlUrl: v.string(),
+
+    targetId: v.number(),
+    targetType: v.string(), // "User" or "Organization"
+
+    permissions: v.any(), // for full flexibility
+    events: v.array(v.string()),
+
+    userId: v.optional(v.string()), // your internal user/org context
+    organizationId: v.optional(v.string()),
+
+    singleFileName: v.optional(v.string()),
+    singleFilePaths: v.optional(v.array(v.string())),
+    suspendedAt: v.optional(v.string()),
+    suspendedBy: v.optional(v.any()),
+
+    repositories: v.array(
+      v.object({
+        id: v.number(),
+        name: v.string(),
+        fullName: v.string(),
+      })
+    ),
+
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_installation_id", ["installationId"])
     .index("by_organization", ["organizationId"]),
 });

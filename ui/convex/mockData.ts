@@ -55,23 +55,28 @@ export const seedMockData = mutation({
     const deploymentIds = [];
 
     for (const deployment of mockDeployments) {
-      const logs = [
+      const logs: {
+        timestamp: number;
+        message: string;
+        level: "info" | "success" | "error";
+        step: string;
+      }[] = [
         {
           timestamp: deployment.createdAt,
           message: `Starting ${deployment.type} deployment`,
-          level: "info" as const,
+          level: "info",
           step: "initialize"
         },
         {
           timestamp: deployment.createdAt + 5000,
           message: "Fetching repository content...",
-          level: "info" as const,
+          level: "info",
           step: "fetch"
         },
         {
           timestamp: deployment.createdAt + 15000,
           message: "Building application...",
-          level: "info" as const,
+          level: "info",
           step: "build"
         },
       ];
