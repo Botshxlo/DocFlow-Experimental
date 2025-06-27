@@ -12,6 +12,8 @@ import {
   Send,
   Settings2,
   SquareTerminal,
+  Github,
+  GitMerge
 } from "lucide-react"
 
 import { NavMain } from "@/components/nav-main"
@@ -153,6 +155,13 @@ const data = {
       icon: Map,
     },
   ],
+  organization: [
+    {
+      name: "Github App",
+      url: "/settings/organization/github-app",
+      icon: GitMerge,
+    },
+  ],
 }
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -176,6 +185,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavMain items={data.navMain} />
         <NavProjects projects={data.projects} />
         <NavSecondary items={data.navSecondary} className="mt-auto" />
+        <NavProjects projects={data.organization} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={session?.user!} />
