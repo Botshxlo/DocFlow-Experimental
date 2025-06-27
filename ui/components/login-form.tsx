@@ -100,9 +100,10 @@ export function LoginForm({
                 type="email"
                 placeholder="m@example.com"
                 required
+                className="w-full px-3 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
               />
             </div>
-            <Button onClick={handleMagicLink} className="w-full">
+            <Button onClick={handleMagicLink} className="w-full hover:cursor-pointer">
               Login
             </Button>
           </div>
@@ -115,7 +116,7 @@ export function LoginForm({
             <Button
               variant="outline"
               type="button"
-              className="w-full"
+              className="w-full hover:cursor-pointer" 
               disabled={isLoadingEmail || isLoadingGoogle}
             >
               {isLoadingGithub ? (
@@ -131,7 +132,7 @@ export function LoginForm({
             <Button
               variant="outline"
               type="button"
-              className="w-full"
+              className="w-full hover:cursor-pointer"
               onClick={handleGoogleSignIn}
               disabled={isLoadingEmail || isLoadingGithub}
             >
