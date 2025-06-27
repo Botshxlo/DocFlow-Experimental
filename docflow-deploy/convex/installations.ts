@@ -111,3 +111,29 @@ export const deleteInstallation = mutation({
     };
   },
 });
+
+export const enrichWithUserContext = mutation({
+  args: {
+    installationId: v.number(),
+    userId: v.string(),
+    organizationId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db
+      .query("installations")
+      .withIndex("by_installation_id", (q) =>
+        q.eq("installationId", args.installationId)
+      )
+      .first();
+
+    if (!existing) {
+      throw new Error("Installation not found");
+    }
+
+    await ctx.db.patch(existing._id, {
+      organizationId: args.organizationId,
+    });
+
+    return existing._id;
+  },
+});
